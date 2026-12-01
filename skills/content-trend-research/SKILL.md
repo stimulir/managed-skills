@@ -1,6 +1,6 @@
 ---
 name: content-trend-research
-description: Discover relevant performing social posts and track their momentum across dated observations using Treg search and post-data tools. Produce evidence-backed content opportunities for a stated business goal, without generating or publishing media.
+description: Discover relevant performing social posts and track their momentum across dated observations using Treg search and post-data tools. Infer a brand or creator brief, prepare an approved organic search, and produce evidence-backed opportunities and gallery data for any stated goal, without generating or publishing media.
 metadata:
   category: managed
 ---
@@ -15,11 +15,15 @@ Read the task's campaign context: business goal, primary outcome, audience/task,
 
 Accept seeds and an existing watchlist as starting points, not fresh evidence. Require a task-provided durable output location and any prior snapshots for tracking. Without history, collect the first snapshot and mark momentum unknown. Bound accounts, posts, pages, date range, refresh interval and cost before collection; choose a small useful scope within existing authorization.
 
+## Identity, approval and local gallery
+
+For website/social inference, user-approved search plans, company/creator segmentation or a playable discovery library, read [organic studio contract](references/organic-studio.md). Keep all identity and goal context project-specific. The bundled `helpers/library.py` validates normalized cards, computes conservative performance and executes explicitly approved bounded Treg GET plans. It does not start a scheduler. Agentic Frame supplies the optional local UI and production integration.
+
 ## Treg-first collection
 
 Use Treg for external search, creator/post discovery and repeated post-metric retrieval. Read [Treg collection](references/treg-collection.md) before live work. Discover current capabilities and inspect their schemas/prices rather than hardcoding provider endpoints. Search by the job: relevant creator discovery, topic/post search, recent account posts, and metrics for a known post. Search results identify candidates; inspect the actual post or provider record before asserting its content/performance.
 
-Use only granted tools and credentials. This package is a workflow, not a bundled API client. Managed execution uses selected Vault bindings or attached Treg tools, never a human CLI login. A local coding-agent host may use an already available authenticated Treg tool/CLI. If neither access nor a reviewed adapter exists, continue with supplied evidence and report the live-collection dependency. Do not silently replace Treg with another paid provider or widen grants.
+Use only granted tools and credentials. This package includes a bounded read-only GET adapter for approved studio plans; other collection still requires granted tools or a reviewed adapter. Managed execution uses selected Vault bindings or attached Treg tools, never a human CLI login. A local coding-agent host may use an already available authenticated Treg tool/CLI. If neither access nor a reviewed adapter exists, continue with supplied evidence and report the live-collection dependency. Do not silently replace Treg with another paid provider or widen grants.
 
 ## Track and interpret
 

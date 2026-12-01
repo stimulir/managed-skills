@@ -27,6 +27,10 @@ Compute report counts from the saved normalized collection using `python3 helper
 
 Copy this collection's own `retrieved_at`; OpenSEO timestamps, ad start dates and replay execution times cannot substitute for it. When replaying, preserve the original observation and label the report as a replay. Missing original retrieval provenance is a gap, not permission to invent a timestamp.
 
+## Shared local studio
+
+For the unified Organic / Meta ads / Saved interface in Agentic Frame, read [Content Studio projection](references/content-studio.md). `helpers/library.py` validates approved ad scope and normalizes actual AdRadar results without making network calls. The local UI uses the granted connector or supplied exports; it does not provide a replacement scraper.
+
 ## Artifact contract
 
 Write one JSON object with `schema_version: 1`, `stage: competitor-ad-research`, `status: complete|no_data|blocked`, `evidence: []`, and `claims: []`. Each evidence row has `id`, `text`, `kind: observed|inferred|synthetic`, `source_url` (HTTP(S), no credentials), and timezone-aware `retrieved_at`. Each claim has `text`, `kind` and nonempty `evidence_ids`. Claims must reference evidence in this artifact. Use unique stable IDs; preserve imported IDs verbatim. An observed claim requires observed evidence; synthetic sources require synthetic claims. Cite only actually retrieved material. Evidence validation cannot prove a quote is truthful; compare it to its raw source.

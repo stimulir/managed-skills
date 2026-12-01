@@ -1,14 +1,24 @@
 {
   "name": "stimulir-managed-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sandbox-managed AI capabilities for Stimulir workspaces.",
   "repository": "https://github.com/stimulir/managed-skills",
-  "keywords": ["stimulir", "managed-skills", "sandbox", "research", "scraping", "simulation"],
+  "keywords": [
+    "stimulir",
+    "managed-skills",
+    "sandbox",
+    "research",
+    "scraping",
+    "simulation"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Stimulir Managed Skills",
     "category": "Productivity",
-    "capabilities": ["Read", "Write"],
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
     "defaultPrompt": [
       "Research this topic thoroughly and return a cited report",
       "Scrape these public pages and return clean structured text",
@@ -17,4 +27,3 @@
     ]
   }
 }
-

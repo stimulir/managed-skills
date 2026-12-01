@@ -138,6 +138,16 @@ class CollectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(lib.collect_plan(p,root,transport)['status'],'no_data')
 
+    def test_followers_require_provenance_and_survive_refresh(self):
+        value=dict(post(),creator_followers=22000)
+        with self.assertRaises(ValueError):lib.validate_post(value)
+        value.update(creator_evidence='fixture:profile',creator_observed_at='2026-12-01T10:00:00Z')
+        current=lib.validate_post(value)
+        merged=lib.merge_posts([current],[post()])
+        self.assertEqual(merged[0]['creator_followers'],22000)
+        older=dict(value,creator_followers=100,creator_observed_at='2026-11-01T10:00:00Z')
+        self.assertEqual(lib.merge_posts(merged,[older])[0]['creator_followers'],22000)
+
     def test_provider_error_is_not_empty_success(self):
         with tempfile.TemporaryDirectory() as root:
             result=lib.collect_plan(plan(),root,lambda *a: ({'success':False,'posts':[]},{'x-treg-cost-micro':'0'}))

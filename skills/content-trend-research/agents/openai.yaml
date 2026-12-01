@@ -1,4 +1,4 @@
 interface:
   display_name: "Content Trend Research"
-  short_description: "Track relevant posts and evidence-backed momentum"
-  default_prompt: "Use $content-trend-research to discover relevant performing posts through Treg and update our campaign's trend shortlist from dated evidence."
+  short_description: "Research organic trends for brands and creators"
+  default_prompt: "Use $content-trend-research to research our identity, prepare an organic search for approval, then use Treg to collect relevant posts and track evidence-backed momentum."

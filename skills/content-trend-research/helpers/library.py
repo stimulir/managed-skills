@@ -81,6 +81,11 @@ def validate_post(row):
         raise ValueError('Thumbnail must be HTTPS')
     if row.get('published_at'):
         instant(row['published_at'])
+    out['creator_followers'] = number(row.get('creator_followers'))
+    if out['creator_followers'] is not None:
+        if not row.get('creator_evidence') or not row.get('creator_observed_at'):
+            raise ValueError('Follower count requires source evidence and observation time')
+        instant(row['creator_observed_at'])
     out['snapshots'] = []
     for snap in row.get('snapshots', []):
         stamp = snap.get('observed_at')
@@ -146,6 +151,9 @@ def merge_posts(existing, incoming):
             p['snapshots'] = list(snapshots.values())
             p['baseline'] = p.get('baseline') or old.get('baseline')
             p['saved'] = old.get('saved', False)
+            if old.get('creator_followers') is not None and (p.get('creator_followers') is None or instant(old['creator_observed_at']) > instant(p['creator_observed_at'])):
+                for key in ('creator_followers','creator_observed_at','creator_evidence'):
+                    p[key] = old[key]
             for key in ('fit', 'pattern', 'category', 'industry', 'segment', 'format'):
                 p[key] = p[key] or old.get(key, '')
         indexed[p['id']] = p
@@ -322,6 +330,12 @@ def collect_plan(plan, run_dir, request_fn=treg):
                         'observed_at': observation, 'definition': r.get('metric_definition', ''),
                         'metrics': metrics, 'cache': safe, 'evidence': str(receipt_path),
                     }])
+                    if mapped.get('creator_followers') is not None:
+                        if mapped.get('creator_observed_at'):
+                            mapped['creator_evidence'] = str(receipt_path)
+                        else:
+                            mapped.pop('creator_followers')
+                            gaps.append(f'call-{index}: follower count omitted because its observation time is unknown')
                     p = validate_post(mapped)
                     published = p.get('published_at')
                     if not published:

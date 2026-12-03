@@ -9,7 +9,7 @@ import re
 import statistics
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qs
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 
@@ -50,24 +50,103 @@ def number(value):
     return value
 
 
-def source_url(url):
+PLATFORMS = {'instagram', 'tiktok', 'x', 'linkedin', 'youtube', 'github', 'web', 'media'}
+METRICS = ('views', 'likes', 'comments', 'shares', 'saves', 'reposts', 'stars', 'forks')
+
+
+def public_https(url):
+    """Syntax validation only: never resolves, fetches, redirects or proxies a URL."""
+    if not isinstance(url, str) or len(url) > 8192 or any(ord(c) < 33 for c in url) or '\\' in url:
+        raise ValueError('Expected a public HTTPS URL')
     p = urlsplit(url)
-    if p.scheme != 'https' or p.username or p.password or p.port not in (None, 443):
-        raise ValueError('Expected a canonical HTTPS social post URL')
-    if p.hostname in ('www.tiktok.com', 'tiktok.com'):
+    host = (p.hostname or '').lower().rstrip('.')
+    if p.scheme != 'https' or p.username is not None or p.password is not None or p.port not in (None, 443):
+        raise ValueError('Expected public HTTPS without credentials or custom port')
+    if not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*', host):
+        raise ValueError('Public DNS hostname required; IP and single-label addresses are not supported')
+    if host.endswith(('.localhost', '.local', '.internal', '.lan', '.test', '.invalid', '.example')):
+        raise ValueError('Local or reserved host is not supported')
+    return url
+
+
+def source_url(url, source_kind=None):
+    public_https(url)
+    p = urlsplit(url)
+    host = p.hostname.lower().rstrip('.')
+    if host in ('www.tiktok.com', 'tiktok.com'):
         m = re.fullmatch(r'/@([\w.-]+)/(video|photo)/(\d+)/?', p.path)
-        if m:
-            return 'tiktok', m[3], f'https://www.tiktok.com/@{m[1]}/{m[2]}/{m[3]}'
-    if p.hostname in ('www.instagram.com', 'instagram.com'):
+        if m: return 'tiktok', m[3], f'https://www.tiktok.com/@{m[1]}/{m[2]}/{m[3]}'
+    elif host in ('www.instagram.com', 'instagram.com'):
         m = re.fullmatch(r'/(p|reel|reels)/([\w-]+)/?', p.path)
-        if m:
-            return 'instagram', m[2], f'https://www.instagram.com/{"reel" if m[1] == "reels" else m[1]}/{m[2]}/'
-    raise ValueError('Only canonical TikTok and Instagram post links are supported')
+        if m: return 'instagram', m[2], f'https://www.instagram.com/{"reel" if m[1] == "reels" else m[1]}/{m[2]}/'
+    elif host in ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'):
+        m = re.fullmatch(r'/(?:[\w]+|i/web)/status/(\d+)(?:/(?:video|photo)/\d+)?/?', p.path)
+        if m: return 'x', m[1], f'https://x.com/i/web/status/{m[1]}'
+    elif host in ('www.linkedin.com', 'linkedin.com'):
+        m = re.fullmatch(r'/posts/[^/]*-activity-(\d+)-[^/]+/?', p.path) or re.fullmatch(r'/feed/update/urn:li:activity:(\d+)/?', p.path)
+        if m: return 'linkedin', m[1], f'https://www.linkedin.com/feed/update/urn:li:activity:{m[1]}/'
+        m = re.fullmatch(r'/feed/update/urn:li:(ugcPost|share):(\d+)/?', p.path)
+        if m: return 'linkedin', f'{m[1]}-{m[2]}', f'https://www.linkedin.com/feed/update/urn:li:{m[1]}:{m[2]}/'
+    elif host in ('www.youtube.com', 'youtube.com', 'm.youtube.com', 'youtu.be'):
+        ident = p.path.strip('/') if host == 'youtu.be' else parse_qs(p.query).get('v', [''])[0] if p.path == '/watch' else p.path.rstrip('/').split('/')[-1] if re.fullmatch(r'/(shorts|live|embed)/[A-Za-z0-9_-]{11}/?', p.path) else ''
+        if re.fullmatch(r'[A-Za-z0-9_-]{11}', ident): return 'youtube', ident, f'https://www.youtube.com/watch?v={ident}'
+    elif host == 'github.com':
+        if re.fullmatch(r'/[\w.-]+/[\w.-]+(?:/[^\s]*)?/?', p.path):
+            canonical = urlunsplit(('https', 'github.com', p.path.rstrip('/'), p.query, p.fragment))
+            return 'github', digest(canonical)[:32], canonical
+    else:
+        # Additional sources are explicit evidence records, never arbitrary embed HTML.
+        if source_kind in ('web', 'media'):
+            canonical = urlunsplit(('https', host, p.path or '/', p.query, p.fragment))
+            return source_kind, digest(canonical)[:32], canonical
+    raise ValueError('Unsupported source URL; use a canonical post/video/code URL or an explicit web/media reference')
+
+
+def text_refs(value, label):
+    if not isinstance(value, list) or not value or len(value) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 8192 for v in value):
+        raise ValueError(label + ' requires nonempty evidence strings')
+    return value
+
+
+def validate_media(items):
+    if not isinstance(items, list) or len(items) > 20: raise ValueError('At most 20 media references')
+    result = []
+    for item in items:
+        if not isinstance(item, dict) or item.get('type') not in ('video', 'hls', 'image'):
+            raise ValueError('Media type must be video, hls or image')
+        public_https(item.get('url'))
+        text_refs(item.get('evidence'), 'Media')
+        instant(item.get('checked_at', ''))
+        if item.get('verification', 'unverified') not in ('unverified', 'manifest_checked', 'playback_verified'):
+            raise ValueError('Invalid media verification')
+        if not isinstance(item.get('note', ''), str): raise ValueError('Media note must be text')
+        result.append({k:item[k] for k in ('type','url','evidence','checked_at','verification','note') if k in item})
+    return result
 
 
 def validate_post(row):
-    platform, post_id, url = source_url(row['url'])
+    if not isinstance(row, dict): raise ValueError('Reference must be an object')
+    platform, post_id, url = source_url(row['url'], row.get('source_kind'))
     out = dict(row, id=f'{platform}:{post_id}', platform=platform, url=url)
+    original = row.get('original_url') or row['url']
+    op, oi, _ = source_url(original, row.get('source_kind'))
+    if (op, oi) != (platform, post_id): raise ValueError('Original URL must identify the same reference')
+    out['original_url'] = original
+    out['source_kind'] = {'github':'code','youtube':'video','media':'media','web':'web'}.get(platform, 'social_post')
+    out['source_label'] = str(row.get('source_label') or platform)[:100]
+    out['evidence'] = text_refs(row.get('evidence'), 'Reference')
+    provenance = row.get('provenance', [])
+    if not isinstance(provenance, list) or len(provenance) > 100: raise ValueError('Invalid provenance')
+    out['provenance'] = []
+    for entry in provenance:
+        if not isinstance(entry, dict) or not isinstance(entry.get('note'), str): raise ValueError('Provenance requires a note')
+        public_https(entry.get('url')); instant(entry.get('checked_at', ''))
+        out['provenance'].append({k:entry[k] for k in ('url','checked_at','note')})
+    out['media'] = validate_media(row.get('media', []))
+    if platform == 'media' and not out['media']:
+        raise ValueError('Direct media reference requires explicit media type, evidence and checked_at')
+    out['gaps'] = row.get('gaps', [])
+    if not isinstance(out['gaps'], list) or any(not isinstance(g, str) for g in out['gaps']): raise ValueError('Gaps must be strings')
     for field in ('creator', 'title', 'format', 'category', 'industry', 'segment', 'fit', 'pattern'):
         out[field] = str(row.get(field) or '')[:5000]
     out['distribution'] = row.get('distribution') or 'unknown'
@@ -77,8 +156,7 @@ def validate_post(row):
     if out['publisher'] not in ('brand', 'creator', 'unknown'):
         raise ValueError('publisher must be brand, creator or unknown')
     out['thumbnail'] = str(row.get('thumbnail') or '')
-    if out['thumbnail'] and urlsplit(out['thumbnail']).scheme != 'https':
-        raise ValueError('Thumbnail must be HTTPS')
+    if out['thumbnail']: public_https(out['thumbnail'])
     if row.get('published_at'):
         instant(row['published_at'])
     out['creator_followers'] = number(row.get('creator_followers'))
@@ -96,11 +174,8 @@ def validate_post(row):
             raise ValueError('Observation cannot be later than receipt time')
         if not snap.get('provider') or not snap.get('evidence'):
             raise ValueError('Snapshots require provider and evidence references')
-        metrics = {k: number(snap.get('metrics', {}).get(k)) for k in ('views', 'likes', 'comments', 'shares', 'saves')}
+        metrics = {k: number(snap.get('metrics', {}).get(k)) for k in METRICS}
         out['snapshots'].append(dict(snap, metrics=metrics))
-    out['evidence'] = row.get('evidence', [])
-    if not isinstance(out['evidence'], list) or not out['evidence']:
-        raise ValueError('Post requires evidence references')
     baseline = row.get('baseline')
     if baseline:
         if baseline.get('method') != 'median' or type(baseline.get('n')) is not int or baseline['n'] < 3:
@@ -118,6 +193,7 @@ def performance(post):
     snaps = sorted(post['snapshots'], key=lambda s: instant(s['retrieved_at']))
     latest = snaps[-1] if snaps else {}
     views = latest.get('metrics', {}).get('views')
+    if post.get('source_kind') in ('code','web','media'): views = None
     base = post.get('baseline') or {}
     multiple = None
     if views is not None and base.get('value') and base.get('definition') == latest.get('definition'):
@@ -128,7 +204,7 @@ def performance(post):
             fresh[(s['provider'], s['definition'], s['observed_at'])] = s
     candidates = sorted(fresh.values(), key=lambda s: instant(s['observed_at']))
     velocity, interval, caveat = None, None, 'Two comparable fresh observations required'
-    if len(candidates) >= 2:
+    if len(candidates) >= 2 and post.get('source_kind') not in ('code','web','media'):
         b = candidates[-1]
         a = next((s for s in reversed(candidates[:-1]) if s['provider'] == b['provider'] and s['definition'] == b['definition']), None)
         if a:
@@ -150,6 +226,10 @@ def merge_posts(existing, incoming):
             snapshots = {digest(s): s for s in old['snapshots'] + p['snapshots']}
             p['snapshots'] = list(snapshots.values())
             p['baseline'] = p.get('baseline') or old.get('baseline')
+            for key in ('evidence','provenance','media','gaps'):
+                p[key] = list({digest(v):v for v in old.get(key, []) + p.get(key, [])}.values())
+            if not value.get('original_url'): p['original_url'] = old.get('original_url') or old['url']
+            p['thumbnail'] = p['thumbnail'] or old.get('thumbnail', '')
             p['saved'] = old.get('saved', False)
             if old.get('creator_followers') is not None and (p.get('creator_followers') is None or instant(old['creator_observed_at']) > instant(p['creator_observed_at'])):
                 for key in ('creator_followers','creator_observed_at','creator_evidence'):
@@ -171,7 +251,7 @@ def with_baselines(posts):
     for post in posts:
         p = dict(post)
         result.append(p)
-        if p.get('baseline') or not p.get('creator') or not p.get('format') or not p.get('published_at') or not p['snapshots']:
+        if p.get('source_kind') in ('code','web','media') or p.get('baseline') or not p.get('creator') or not p.get('format') or not p.get('published_at') or not p['snapshots']:
             continue
         latest = max(p['snapshots'], key=lambda s: instant(s['retrieved_at']))
         reference = instant(latest['retrieved_at'])
@@ -241,8 +321,8 @@ def validate_plan(plan):
     for key in ('audience', 'goal', 'categories', 'industries', 'segments', 'keywords', 'platforms', 'date_range'):
         if not plan.get(key):
             raise ValueError(f'Search plan requires {key}')
-    if not set(plan['platforms']) <= {'instagram', 'tiktok'}:
-        raise ValueError('Only Instagram and TikTok are supported')
+    if not isinstance(plan['platforms'], list) or any(not isinstance(v, str) or v not in PLATFORMS for v in plan['platforms']):
+        raise ValueError('Unsupported discovery source in platforms')
     for key in ('categories', 'industries', 'segments', 'keywords', 'platforms'):
         if not isinstance(plan[key], list) or any(not isinstance(x, str) or not x.strip() for x in plan[key]):
             raise ValueError(f'{key} must be a nonempty array of strings')
@@ -324,7 +404,7 @@ def collect_plan(plan, run_dir, request_fn=treg):
                 try:
                     observation = mapped.pop('observed_at', None)
                     # Gateway receipt/cache time alone is NOT a provider observation time.
-                    metrics = {k: mapped.pop(k, None) for k in ('views', 'likes', 'comments', 'shares', 'saves')}
+                    metrics = {k: mapped.pop(k, None) for k in METRICS}
                     mapped.update(evidence=[str(receipt_path)], snapshots=[{
                         'provider': r['endpoint'], 'retrieved_at': receipt['retrieved_at'],
                         'observed_at': observation, 'definition': r.get('metric_definition', ''),

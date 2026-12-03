@@ -155,3 +155,61 @@ class CollectorTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+class ExtendedSourceTests(unittest.TestCase):
+    def test_source_aliases_and_original_urls(self):
+        cases = [
+            ('https://twitter.com/example/status/123?ref=hello','https://x.com/i/web/status/123','x:123'),
+            ('https://www.linkedin.com/posts/person_example-activity-123-ABCD','https://www.linkedin.com/feed/update/urn:li:activity:123/','linkedin:123'),
+            ('https://youtu.be/M7lc1UVf-VE?t=20','https://www.youtube.com/watch?v=M7lc1UVf-VE','youtube:M7lc1UVf-VE'),
+        ]
+        for original, canonical, ident in cases:
+            with self.subTest(url=original):
+                value=lib.validate_post(post(url=original,snapshots=[]))
+                self.assertEqual(value['id'],ident);self.assertEqual(value['url'],canonical)
+                self.assertEqual(value['original_url'],original)
+                self.assertEqual(lib.validate_post(value),value)
+                self.assertIsNone(lib.performance(value)['views'])
+
+    def test_explicit_generic_reference_and_no_remote_fetch(self):
+        from unittest.mock import patch
+        with patch.object(lib,'build_opener',side_effect=AssertionError('No network during import')):
+            source=lib.validate_post(post(url='https://www.heyclicky.com/changelog',source_kind='web',source_label='Product changelog',snapshots=[]))
+            self.assertEqual(source['platform'],'web')
+            self.assertEqual(source['source_kind'],'web')
+            with self.assertRaises(ValueError):lib.validate_post(post(url=source['url']))
+            source=lib.validate_post(post(url='https://github.com/farzaa/clicky/blob/main/leanring-buddy/CompanionManager.swift#L827',snapshots=[]))
+            self.assertEqual(source['source_kind'],'code');self.assertTrue(source['url'].endswith('#L827'))
+
+    def test_media_requires_evidence_and_rejects_unsafe_targets(self):
+        stream='https://stream.mux.com/example.m3u8'
+        media={'type':'hls','url':stream,'evidence':['fixture:source'],'checked_at':'2026-12-03T12:00:00Z','verification':'manifest_checked'}
+        source=lib.validate_post(post(url=stream,source_kind='media',media=[media],snapshots=[]))
+        self.assertEqual(source['media'][0]['verification'],'manifest_checked')
+        self.assertEqual(source['source_kind'],'media')
+        for url in ['http://example.com/a.mp4','file:///tmp/a','https://127.0.0.1/a','https://[::1]/a','https://192.168.1.1/a','https://localhost/a','https://x.local/a','https://user:pass@example.com/a','https://example.com:444/a','javascript:alert(1)']:
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                lib.validate_post(post(media=[dict(media,url=url)]))
+        with self.assertRaises(ValueError):lib.validate_post(post(media=[dict(media,evidence=[])]))
+        with self.assertRaises(ValueError):lib.validate_post(post(url=stream,source_kind='media'))
+        with self.assertRaises(ValueError):lib.validate_post(post(original_url='https://x.com/example/status/123'))
+
+    def test_code_metrics_do_not_become_video_performance(self):
+        snap=snapshot();snap['metrics']={'stars':123,'forks':5};snap['definition']='repository stars and forks'
+        source=lib.validate_post(post(url='https://github.com/example/project',snapshots=[snap]))
+        self.assertEqual(source['snapshots'][0]['metrics']['stars'],123)
+        self.assertIsNone(lib.performance(source)['views']);self.assertIsNone(lib.performance(source)['multiple'])
+        self.assertIsNone(lib.with_baselines([source])[0]['baseline'])
+
+    def test_source_metadata_survives_refresh(self):
+        value=post(url='https://x.com/person/status/123',snapshots=[],provenance=[{'url':'https://example.com/source','checked_at':'2026-12-03T12:00:00Z','note':'Caption only; playback unknown'}],gaps=['No transcript'])
+        first=lib.merge_posts([], [value]);second=lib.merge_posts(first,[post(url='https://x.com/i/web/status/123',snapshots=[])])
+        self.assertEqual(second[0]['provenance'],first[0]['provenance'])
+        self.assertEqual(second[0]['original_url'],value['url']);self.assertEqual(second[0]['gaps'],['No transcript'])
+        self.assertEqual(len(lib.merge_posts(second,[value])),1)
+
+    def test_bounded_treg_plan_can_collect_new_source(self):
+        p=plan();p['platforms']=['x','linkedin','youtube','github','web','media']
+        with tempfile.TemporaryDirectory() as root:
+            result=lib.collect_plan(p,root,lambda *args: ({'posts':[{'url':'https://x.com/person/status/123','title':'fixture','published_at':'2026-11-29T12:00:00Z','views':None}]},{'x-treg-cost-micro':'0'}))
+            self.assertEqual(result['status'],'complete');self.assertEqual(result['posts'][0]['platform'],'x')

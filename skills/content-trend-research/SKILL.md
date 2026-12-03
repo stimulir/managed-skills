@@ -1,13 +1,13 @@
 ---
 name: content-trend-research
-description: Discover relevant performing social posts and track their momentum across dated observations using Treg search and post-data tools. Infer a brand or creator brief, prepare an approved organic search, and produce evidence-backed opportunities and gallery data for any stated goal, without generating or publishing media.
+description: Discover social, video, code and web references and track evidenced social momentum across dated observations using Treg search and post-data tools. Infer a brand or creator brief, prepare an approved organic search, and produce evidence-backed opportunities and gallery data for any stated goal, without generating or publishing media.
 metadata:
   category: managed
 ---
 
 # Content trend research
 
-Turn public post performance into a small set of relevant creative hypotheses. This is the research layer for any product's content workflow; it does not assume a particular audience, media generator or publishing tool.
+Turn source evidence and public post performance into a small set of relevant creative hypotheses. This is the research layer for any product's content workflow; it does not assume a particular audience, media generator or publishing tool.
 
 ## Inputs and goal
 

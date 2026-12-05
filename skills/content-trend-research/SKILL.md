@@ -17,13 +17,13 @@ Accept seeds and an existing watchlist as starting points, not fresh evidence. R
 
 ## Identity, approval and local gallery
 
-For website/social inference, user-approved search plans, company/creator segmentation or a playable discovery library, read [organic studio contract](references/organic-studio.md). Keep all identity and goal context project-specific. The bundled `helpers/library.py` validates normalized cards, computes conservative performance and executes explicitly approved bounded Treg GET plans. It does not start a scheduler. Agentic Frame supplies the optional local UI and production integration.
+For website/social inference, user-approved search plans, company/creator segmentation or a playable discovery library, read [organic studio contract](references/organic-studio.md). Keep all identity and goal context project-specific. The bundled `helpers/library.py` validates normalized cards, computes conservative performance and executes explicitly approved bounded read-only Treg GET/POST plans. It does not start a scheduler. Agentic Frame supplies the optional local UI and production integration.
 
 ## Treg-first collection
 
 Use Treg for external search, creator/post discovery and repeated post-metric retrieval. Read [Treg collection](references/treg-collection.md) before live work. Discover current capabilities and inspect their schemas/prices rather than hardcoding provider endpoints. Search by the job: relevant creator discovery, topic/post search, recent account posts, and metrics for a known post. Search results identify candidates; inspect the actual post or provider record before asserting its content/performance.
 
-Use only granted tools and credentials. This package includes a bounded read-only GET adapter for approved studio plans; other collection still requires granted tools or a reviewed adapter. Managed execution uses selected Vault bindings or attached Treg tools, never a human CLI login. A local coding-agent host may use an already available authenticated Treg tool/CLI. If neither access nor a reviewed adapter exists, continue with supplied evidence and report the live-collection dependency. Do not silently replace Treg with another paid provider or widen grants.
+Use only granted tools and credentials. This package includes a bounded read-only GET/POST adapter for approved studio plans; other collection still requires granted tools or a reviewed adapter. Managed execution uses selected Vault bindings or attached Treg tools, never a human CLI login. A local coding-agent host may use an already available authenticated Treg tool/CLI. If neither access nor a reviewed adapter exists, continue with supplied evidence and report the live-collection dependency. Do not silently replace Treg with another paid provider or widen grants.
 
 ## Track and interpret
 
@@ -38,3 +38,9 @@ Return a shortlist appropriate to the available evidence, not a padded quota. Ea
 Write `trend-report.json` using the reference contract and a short human-readable shortlist. Persist raw receipts, normalized snapshots and watchlist through the host's durable artifact mechanism; local sandbox paths alone do not survive replacement. Restore prior state before the next refresh and append observations without rewriting history. A recurring scheduler must invoke this skill; installing it does not start monitoring.
 
 Use `complete` only when the requested bounded collection/analysis succeeded; `partial` for useful results with collection gaps; `no_data` for a successful search with no relevant evidence; `blocked` for missing access/inputs or total collection failure. For a standalone Compute run, write `/workspace/output.json` with runtime `status: completed|needs_input`, a readable summary and persisted artifacts. Missing required dependencies map to `needs_input`; explain limitations on partial results. This standalone report is not one of the fixed six `audience-research` stages; do not commit it under a fabricated stage name.
+
+## Treg-first acquisition
+
+For any live social profile, writing sample, post search or conversation context, read the installed Treg skill first. Check the actual host connection, discover the relevant capability, inspect its current schema/price, then prepare the bounded approved collection. Do not replace this with browser search merely because a logged-in browser is available or collection costs money. When budget is missing, prepare the concrete plan for approval; keep useful analysis separate from collection.
+
+Use supplied exports without new calls when sufficient. Browser inspection is a fallback for a documented capability/access failure or a specific missing context field, or when the user explicitly chooses it. Record the attempted capability, gap, fallback reason and source provenance. Do not claim Treg was unavailable because a Studio server lacks a token while the CLI is authenticated: distinguish those connections and fix the selected server configuration.

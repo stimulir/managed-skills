@@ -1,4 +1,4 @@
-"""Provider-neutral organic library and bounded Treg GET collection (stdlib only)."""
+"""Provider-neutral organic library and bounded read-only Treg collection (stdlib only)."""
 from __future__ import annotations
 
 import hashlib
@@ -300,21 +300,58 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def treg(path, query, headers=None):
+def treg(path, query, headers=None, *, method="GET", body=None):
     token = os.environ.get('TREG_TOKEN', '').strip()
     if not token:
         raise ValueError('TREG_TOKEN is not configured on the server')
     request = Request('https://treg.to' + path + ('?' + urlencode(query, doseq=True) if query else ''),
-                      headers={'X-Treg-Token': token, 'Accept': 'application/json', **(headers or {})})
+                      headers={'X-Treg-Token': token, 'Accept': 'application/json', 'Content-Type': 'application/json', **(headers or {})},
+                      method=method, data=json.dumps(body, allow_nan=False).encode() if body is not None else None)
     try:
         with build_opener(NoRedirect()).open(request, timeout=40) as response:
             raw = response.read(8_000_001)
             if len(raw) > 8_000_000:
                 raise ValueError('Treg response exceeds size limit')
-            return json.loads(raw), {k.lower(): v for k, v in response.headers.items()}
+            return json.loads(raw), {**{k.lower(): v for k, v in response.headers.items()}, 'http_status': str(response.status)}
     except Exception as exc:
         # No upstream response bodies, request headers or credentials in UI errors.
         raise ValueError(f'Treg request failed ({type(exc).__name__}); reconcile receipt before retrying') from None
+
+
+
+def safe_capability(value):
+    # Semantic reads only; an arbitrary POST marked read_only by a caller is not enough.
+    return isinstance(value,str) and any(value == platform + '.' + operation
+        for platform in PLATFORMS - {'web','media','github'}
+        for operation in ('user.posts','user.profile','user.replies','search.posts','post.comments','post.detail','video.comments','video.detail'))
+
+
+def reject_secrets(value):
+    if isinstance(value,dict):
+        for key,item in value.items():
+            if not isinstance(key,str) or re.search(r'token|authorization|api.?key|secret',key,re.I):
+                raise ValueError('Credentials must not be stored in a plan')
+            reject_secrets(item)
+    elif isinstance(value,list):
+        for item in value: reject_secrets(item)
+
+
+def verify_read_catalog(request, catalog):
+    endpoint=catalog.get('endpoint',{})
+    if (endpoint.get('id') != request['endpoint'] or endpoint.get('method') != request['method']
+        or endpoint.get('capability') != request['capability'] or not safe_capability(endpoint.get('capability'))
+        or endpoint.get('kind') not in ('data','routed') or endpoint.get('platform_eligible') is False):
+        raise ValueError('Live catalog does not confirm this read-only request')
+    contract=endpoint.get('input',{})
+    for name, values, schema in [('body',request.get('body',{}),contract.get('body',{})),
+                                ('query',request.get('query',{}),contract.get('queryParams',{}))]:
+        if not isinstance(schema,dict) or any(k not in schema for k in values):
+            raise ValueError('Request fields do not match current catalog '+name)
+        if any(rule.get('required') and key not in values for key,rule in schema.items()):
+            raise ValueError('Missing required catalog '+name+' field')
+    identities=catalog.get('routing',{}).get('contract',{}).get('identity',[])
+    if identities and not any(all(request['body'].get(k) for k in group) for group in identities):
+        raise ValueError('Missing routed identity fields')
 
 
 def validate_plan(plan):
@@ -343,19 +380,28 @@ def validate_plan(plan):
     for r in requests:
         if not re.fullmatch(r'[a-zA-Z0-9_.-]+', r.get('endpoint', '')):
             raise ValueError('Invalid Treg endpoint ID')
-        if r.get('method') != 'GET' or r.get('read_only') is not True:
-            raise ValueError('Studio adapter supports reviewed read-only GET endpoints only')
+        if r.get('method') not in ('GET', 'POST') or r.get('read_only') is not True:
+            raise ValueError('Studio adapter supports reviewed read-only GET/POST endpoints only')
+        if r['method'] == 'POST' and (not isinstance(r.get('body'), dict) or not safe_capability(r.get('capability', ''))):
+            raise ValueError('POST requires a body and a supported read-only social capability')
+        if r['method'] == 'GET' and r.get('body') is not None:
+            raise ValueError('GET cannot carry a body')
+        if r.get('purpose', 'discovery') not in ('discovery', 'profile_samples', 'conversation_context'):
+            raise ValueError('Unknown collection purpose')
+        if r.get('response_mode', 'posts') not in ('posts', 'evidence'):
+            raise ValueError('Unknown response mode')
         if not r.get('catalog_checked_at') or not r.get('catalog_evidence'):
             raise ValueError('Inspect current catalog schema and price before proposing a request')
         instant(r['catalog_checked_at'])
-        if not isinstance(r.get('query'), dict) or not isinstance(r.get('fields'), dict) or 'url' not in r['fields']:
+        if not isinstance(r.get('query'), dict) or not isinstance(r.get('fields', {}), dict) or (r.get('response_mode', 'posts') == 'posts' and 'url' not in r.get('fields', {})):
             raise ValueError('Request requires query and inspected response field mappings including url')
-        if any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_.]*(?:\|(?:unix|milliseconds))?', v) for v in r['fields'].values()):
+        if any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_.]*(?:\|(?:unix|milliseconds))?', v) for v in r.get('fields', {}).values()):
             raise ValueError('Field mappings must be dotted paths with optional epoch conversion')
         if type(r.get('max_cost_micro_usd')) is not int or r['max_cost_micro_usd'] < 0:
             raise ValueError('Each request needs a nonnegative cost ceiling')
-        if any(re.search(r'token|authorization|api.?key|secret', k, re.I) for k in r['query']):
-            raise ValueError('Credentials must not be stored in a plan')
+        reject_secrets(r['query'])
+        reject_secrets(r.get('body', {}))
+        if len(json.dumps(r, allow_nan=False)) > 50000: raise ValueError('Request exceeds size limit')
     if sum(r['max_cost_micro_usd'] for r in requests) > plan['budget_micro_usd']:
         raise ValueError('Request ceilings exceed approved budget')
     return plan
@@ -366,7 +412,7 @@ def collect_plan(plan, run_dir, request_fn=treg):
     validate_plan(plan)
     root = Path(run_dir)
     root.mkdir(parents=True, exist_ok=True)
-    posts, gaps, costs, reserved = [], [], 0, 0
+    posts, gaps, costs, reserved, evidence_records = [], [], 0, 0, []
     start, end = plan['date_range'].split('/')
     if not plan['requests']:
         raise ValueError('No executable requests. Have the agent inspect Treg and prepare the plan first.')
@@ -378,24 +424,49 @@ def collect_plan(plan, run_dir, request_fn=treg):
         atomic(reservation, {'request': r, 'reserved_micro_usd': r['max_cost_micro_usd'], 'at': now()})
         reserved += r['max_cost_micro_usd']
         try:
-            data, headers = request_fn('/call/' + r['endpoint'], r['query'], {
-                'X-Treg-Route-Max-Cost': str(r['max_cost_micro_usd'] / 1_000_000),
-                'Idempotency-Key': digest([root.name, index, r]),
-            })
+            call_headers = {'X-Treg-Route-Max-Cost': str(r['max_cost_micro_usd'] / 1_000_000),
+                            'Idempotency-Key': digest([root.name, index, r])}
+            if r['method'] == 'POST':
+                catalog, _ = request_fn('/catalog/endpoints/' + r['endpoint'], {})
+                verify_read_catalog(r, catalog)
+                atomic(root / f'catalog-{index}.json', catalog)
+                data, headers = request_fn('/call/' + r['endpoint'], r['query'], call_headers, method='POST', body=r['body'])
+            else:
+                data, headers = request_fn('/call/' + r['endpoint'], r['query'], call_headers)
             cost = headers.get('x-treg-cost-micro')
-            safe = {k: v for k, v in headers.items() if k in ('x-treg-cost-micro', 'x-treg-call-id', 'x-treg-cache', 'x-treg-fetched-at', 'x-treg-age')}
+            safe = {k: v for k, v in headers.items() if k in ('x-treg-cost-micro', 'x-treg-call-id', 'x-treg-cache', 'x-treg-fetched-at', 'x-treg-age', 'x-treg-served-by', 'x-treg-result-state', 'x-treg-upstream-failed', 'http_status')}
             receipt = {'data': data, 'headers': safe, 'retrieved_at': now(), 'endpoint': r['endpoint']}
             atomic(receipt_path, receipt)
             if cost is None or not str(cost).isdigit() or int(cost) > r['max_cost_micro_usd']:
                 raise ValueError('Missing or excessive cost receipt; run stopped for reconciliation')
             costs += int(cost)
+            routing = data.get('_treg', {}) if isinstance(data, dict) else {}
+            if headers.get('http_status') == '202' or routing.get('_outcome', routing.get('outcome')) == 'pending':
+                raise ValueError('Pending provider operation; reconcile before retrying')
+            if headers.get('x-treg-upstream-failed') or routing.get('incomplete') or routing.get('_incomplete'):
+                raise ValueError('Provider response is incomplete or failed; inspect receipt')
             if isinstance(data, dict) and (data.get('success') is False or data.get('error')):
                 raise ValueError('Provider returned an error; not an empty result')
+            partial_miss = (routing.get('outcome') == 'miss' and any(
+                attempt.get('outcome') in ('rejected','error','failed') or
+                (isinstance(attempt.get('status'),int) and attempt['status'] >= 400)
+                for attempt in routing.get('tried',[]) if isinstance(attempt,dict)))
+            if partial_miss:
+                gaps.append(f'call-{index}: routed miss includes provider failures; returned emptiness does not establish absence')
             rows = field(data, r.get('items_path', ''))
             if isinstance(rows, dict):
                 rows = [rows]
             if not isinstance(rows, list):
                 raise ValueError('Response does not match inspected items_path')
+            if r.get('response_mode') == 'evidence':
+                # Provider-native records stay raw. They are NOT normalized/ranked posts.
+                evidence_records.append({'id':digest([str(receipt_path), r]), 'receipt':str(receipt_path),
+                    'endpoint':r['endpoint'], 'purpose':r.get('purpose','discovery'),
+                    'request':{'query':r['query'], 'body':r.get('body')},
+                    'items_path':r.get('items_path',''), 'row_count':len(rows),
+                    'review_limit':plan['max_posts'], 'date_range':plan['date_range'],
+                    'retrieved_at':receipt['retrieved_at'], 'scope_status':'requires_content_review' if rows else 'empty_partial' if partial_miss else 'empty'})
+                continue
             for item in rows:
                 mapped = {k: field(item, v) for k, v in r['fields'].items()}
                 if not mapped.get('url'):
@@ -432,5 +503,6 @@ def collect_plan(plan, run_dir, request_fn=treg):
             gaps.append(str(exc))
             break
     unique = merge_posts([], posts)[:plan['max_posts']]
-    return {'posts': unique, 'gaps': gaps, 'cost_micro_usd': costs, 'reserved_micro_usd': reserved,
-            'status': 'partial' if gaps and unique else 'blocked' if gaps else 'complete' if unique else 'no_data'}
+    has_data = bool(unique) or any(e['row_count'] for e in evidence_records)
+    return {'posts': unique, 'collection_evidence': evidence_records, 'gaps': gaps, 'cost_micro_usd': costs, 'reserved_micro_usd': reserved,
+            'status': 'partial' if gaps and has_data else 'blocked' if gaps else 'complete' if has_data else 'no_data'}

@@ -24,3 +24,9 @@ Persist a report with `schema_version: 1`, `status: complete|partial|no_data|blo
 In Content Studio's `growth_analyze` job return the opportunity array under `opportunities`; it is merged by ID. Consult the host's growth contract for exact validation. Existing approved searches supply references; propose a new search if context is insufficient. Do not manufacture opportunities to fill the UI.
 
 Leave voice-based drafts to `brand-voice` and `daily-content` when installed. No outreach, posting, following or paid amplification is performed by this skill. An opportunity is not permission to contact its author.
+
+## Treg-first acquisition
+
+For any live social profile, writing sample, post search or conversation context, read the installed Treg skill first. Check the actual host connection, discover the relevant capability, inspect its current schema/price, then prepare the bounded approved collection. Do not replace this with browser search merely because a logged-in browser is available or collection costs money. When budget is missing, prepare the concrete plan for approval; keep useful analysis separate from collection.
+
+Use supplied exports without new calls when sufficient. Browser inspection is a fallback for a documented capability/access failure or a specific missing context field, or when the user explicitly chooses it. Record the attempted capability, gap, fallback reason and source provenance. Do not claim Treg was unavailable because a Studio server lacks a token while the CLI is authenticated: distinguish those connections and fix the selected server configuration.

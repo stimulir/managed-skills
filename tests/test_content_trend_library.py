@@ -213,3 +213,63 @@ class ExtendedSourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             result=lib.collect_plan(p,root,lambda *args: ({'posts':[{'url':'https://x.com/person/status/123','title':'fixture','published_at':'2026-11-29T12:00:00Z','views':None}]},{'x-treg-cost-micro':'0'}))
             self.assertEqual(result['status'],'complete');self.assertEqual(result['posts'][0]['platform'],'x')
+
+class ReadOnlyPostTests(unittest.TestCase):
+    def request_plan(self):
+        p=plan();p['platforms']=['x'];p['requests'][0].update(endpoint='treg.x.user.posts',method='POST',capability='x.user.posts',body={'username':'example'},query={},response_mode='evidence',purpose='profile_samples',items_path='output.posts',fields={})
+        return p
+    def catalog(self,**changes):
+        return {'endpoint':dict(id='treg.x.user.posts',method='POST',kind='routed',capability='x.user.posts',input={'body':{'username':{'required':True}}},**changes)}
+    def test_post_body_and_raw_receipts(self):
+        calls=[]
+        def transport(path,query,headers=None,**kw):
+            calls.append((path,query,kw))
+            if path.startswith('/catalog/'):return self.catalog(),{}
+            self.assertEqual(kw,{'method':'POST','body':{'username':'example'}})
+            return {'output':{'posts':[{'text':'Authored writing','url':'https://x.com/example/status/123'}]},'_treg':{'served_by':'provider'}},{'x-treg-cost-micro':'500','x-treg-served-by':'provider'}
+        with tempfile.TemporaryDirectory() as root:
+            r=lib.collect_plan(self.request_plan(),root,transport)
+            self.assertEqual(r['status'],'complete');self.assertEqual(r['posts'],[])
+            e=r['collection_evidence'][0];self.assertEqual(e['purpose'],'profile_samples');self.assertTrue(Path(e['receipt']).exists())
+            self.assertEqual(r['cost_micro_usd'],500);self.assertEqual(len(calls),2)
+            with self.assertRaises(ValueError):lib.collect_plan(self.request_plan(),root,transport)
+    def test_catalog_mismatch_never_calls_provider(self):
+        for key,value in [('method','GET'),('capability','x.post.create'),('id','other'),('kind','action')]:
+            calls=[]
+            def transport(path,*a,**kw):
+                calls.append(path);cat=self.catalog();cat['endpoint'][key]=value;return cat,{}
+            with tempfile.TemporaryDirectory() as root:
+                r=lib.collect_plan(self.request_plan(),root,transport)
+                self.assertEqual(r['status'],'blocked');self.assertEqual(len(calls),1)
+    def test_nested_secrets_and_unknown_fields(self):
+        p=self.request_plan();p['requests'][0]['body']['extra']={'api_key':'do-not-store'}
+        with self.assertRaises(ValueError):lib.validate_plan(p)
+        p=self.request_plan();p['requests'][0]['body']['unknown']='x'
+        with self.assertRaises(ValueError):lib.verify_read_catalog(p['requests'][0],self.catalog())
+    def test_pending_incomplete_and_failed_are_not_success(self):
+        for data,headers in [({'output':{'posts':[]},'_treg':{'incomplete':True}},{}),({'output':{'posts':[]}}, {'http_status':'202'}),({'output':{'posts':[]}}, {'x-treg-upstream-failed':'1'})]:
+            def transport(path,*a,**kw):
+                if path.startswith('/catalog/'):return self.catalog(),{}
+                return data,dict({'x-treg-cost-micro':'0'},**headers)
+            with tempfile.TemporaryDirectory() as root:
+                self.assertEqual(lib.collect_plan(self.request_plan(),root,transport)['status'],'blocked')
+    def test_empty_evidence_is_no_data(self):
+        def transport(path,*a,**kw):
+            if path.startswith('/catalog/'):return self.catalog(),{}
+            return {'output':{'posts':[]}},{'x-treg-cost-micro':'0'}
+        with tempfile.TemporaryDirectory() as root:
+            result=lib.collect_plan(self.request_plan(),root,transport)
+            self.assertEqual(result['status'],'no_data')
+            self.assertEqual(result['collection_evidence'][0]['row_count'],0)
+            self.assertEqual(result['collection_evidence'][0]['scope_status'],'empty')
+
+    def test_miss_with_failed_fallback_is_not_genuine_no_data(self):
+        def transport(path,*a,**kw):
+            if path.startswith('/catalog/'):return self.catalog(),{}
+            return {'output':{'posts':[]},'_treg':{'outcome':'miss','tried':[{'outcome':'miss','status':200},{'outcome':'rejected','status':400}]}},{'x-treg-cost-micro':'100'}
+        with tempfile.TemporaryDirectory() as root:
+            result=lib.collect_plan(self.request_plan(),root,transport)
+            self.assertEqual(result['status'],'blocked')
+            self.assertEqual(result['cost_micro_usd'],100)
+            self.assertEqual(result['collection_evidence'][0]['scope_status'],'empty_partial')
+            self.assertTrue(result['gaps'])

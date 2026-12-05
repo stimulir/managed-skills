@@ -33,3 +33,7 @@ Check the selected project and tenant scope before querying. Never infer a schem
 Use only attached host tools or explicitly selected Vault bindings. A human CLI login and `@graphed-inc/sdk` are not available in the Stimulir sandbox. Do not install a provider CLI or bypass connector grants. Store any generated code, query definitions, and a short provenance manifest in the task-provided durable artifact location. Sandbox paths alone are not durable.
 
 Return `complete`, `needs_input`, or `blocked`; include the source identifier, exact table/columns, metric definition, date bounds, timezone, freshness, query/tool identifiers, and verification result. Never claim a live dashboard was deployed when only an artifact or draft was produced. Do not deploy or publish without the task's authorization.
+
+## Organic growth view
+
+For creator or brand growth, join owned outcomes to stable experiment, draft/post and opportunity IDs. Display counts and rates separately with account, platform, distribution, attribution basis, window, definition and evidence source. Do not combine incompatible windows, account totals and post totals, or paid and organic exposure. Missing data is unknown, never zero. Account-level follows do not prove that a particular reply caused them. Use experiment-feedback for the interpretation and next test; the dashboard presents the observed evidence. A local Studio outcome ledger can be supplied evidence, but is not itself proof of a live Metricool connection.

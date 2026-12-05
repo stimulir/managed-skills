@@ -20,3 +20,11 @@ Write one JSON object with `schema_version: 1`, `stage: experiment-feedback`, `s
 `complete` requires nonempty evidence and claims. Use `no_data` only for a completed search with no evidence, with empty arrays and a `reason`. Missing authorization, secrets, inputs or provider failure is `blocked` with a `reason`; it must not look like a successful empty search. Never fabricate a plausible report to fill missing data.
 
 Validate with `python3 helpers/evidence.py /absolute/path/stage.json` from this package directory. The helper is standalone and uses only the standard library. Write output only to the task-provided artifact path. Sandbox files are not durable by themselves: hand them to the runtime's artifact persistence mechanism before ending the attempt. The coordinator commits validated stage artifacts and exports the final result.
+
+## Creator and organic growth experiments
+
+Support a person or brand with an experiment-to-content mapping instead of forcing an avatar or paid creative. For this mode use `experiment_id`, `draft_id` (or owned post ID), optional `opportunity_id`, account, platform, distribution (`organic|paid|unknown`), window and source. Keep the existing campaign artifact validator unchanged; persist creator results as a separate growth report or the Studio growth outcome ledger.
+
+Record counts (impressions, profile visits, follows, clicks, conversions) separately from rates; a net follower change may be negative and is not a conversion rate. Missing measures remain unknown. Rates require a positive denominator with explicit definition and numerator no larger than denominator. Evidence must be an owned report/export with account and reporting window. Do not attribute an account-level follower increase to one reply without source support. Distinguish association, platform attribution and experimental evidence; no causal lift from before/after comparisons alone.
+
+Compare matching windows and account scope, separating paid exposure. Return the hypothesis, observations, uncertainty and one next test. Never project guaranteed follower growth. In Studio use `growth_outcome` with the installed growth contract; its count/rate metrics are nonnegative, so signed net changes remain in the separately sourced report.

@@ -178,3 +178,7 @@ managed-skills/
 
 Each skill owns its instructions, helper scripts, and Python dependencies.
 There is intentionally no repository-root Python environment.
+
+### Conversation-led organic growth
+
+Use `social-engagement-intelligence` to rank evidenced public conversations for a company, brand, product or person. It reuses content-trend-research and creator-community-research rather than duplicating collection. Use experiment-feedback for owned growth observations and analytics-dashboard for source-backed views. Pair these with Agentic Frame's brand-voice and daily-content Growth UI; no posting or recurring monitoring is implied by installation.

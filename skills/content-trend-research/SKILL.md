@@ -48,3 +48,7 @@ Use supplied exports without new calls when sufficient. Browser inspection is a 
 ## Practical-value discovery
 
 For save-worthy resources, small-account examples or content-format experiments, read [practical value](references/practical-value.md). Assess reader utility and audience fit alongside configurable platform-specific signals. Use `helpers/assess_content.py` for an offline assessment of a normalized library. Never confuse views/followers with follower growth or creator-baseline multiples; missing bookmarks/saves remain unknown.
+
+## Durable thumbnail previews
+
+For expired or missing preview images, read [thumbnail caching](references/thumbnail-cache.md). Use `helpers/previews.py` to cache supplied images or explicitly refresh known posts through Treg, independent of Studio. Preserve source evidence and performance history; preview recovery is not a metric refresh.

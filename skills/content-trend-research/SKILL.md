@@ -52,3 +52,10 @@ For save-worthy resources, small-account examples or content-format experiments,
 ## Durable thumbnail previews
 
 For expired or missing preview images, read [thumbnail caching](references/thumbnail-cache.md). Use `helpers/previews.py` to cache supplied images or explicitly refresh known posts through Treg, independent of Studio. Preserve source evidence and performance history; preview recovery is not a metric refresh.
+
+## Visual references and useful-content production
+
+For reference cards, carousels, diagrams or video inspiration, follow
+[visual reference evidence](references/visual-reference.md). Inspect actual media,
+record coverage and hand off original visual concepts to the existing Agentic Frame
+production skills. Cached covers and transcripts alone are not visual analysis.

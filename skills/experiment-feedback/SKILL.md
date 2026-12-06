@@ -32,3 +32,8 @@ Compare matching windows and account scope, separating paid exposure. Return the
 ## Practical-content comparisons across brands
 
 Join variants by campaign ID while retaining publishing brand, subject brand, account, platform and draft/post IDs. Compare practical resources with other formats on similar topics and matched windows within a platform; log differences in exposure, topic, timing and paid distribution. A two-week pilot is an optional experiment window, not an automatic scheduler or sufficient sample guarantee. Record owned saves/bookmarks, profile visits, follows, qualified conversations, destination visits and conversions only when supplied/accessible. Keep these as separate counts/rates with explicit denominators and definitions. Do not add rates across platforms or attribute company sales to a founder post without supported attribution. Account-level changes stay account-level. Return what was observed, confidence limits and one next test; no causal inference from bookmark/viral correlations.
+
+For visual-content experiments, retain the saved caption revision and visual
+manifest/hash alongside the draft and brand/account IDs. Compare rendered format,
+reader task and source coverage; do not aggregate changed assets as the same
+creative version. Missing saves, profile visits and conversions stay unknown.

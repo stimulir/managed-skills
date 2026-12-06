@@ -1,6 +1,6 @@
 {
   "name": "stimulir-managed-skills",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Sandbox-managed AI capabilities for Stimulir workspaces.",
   "repository": "https://github.com/stimulir/managed-skills",
   "keywords": [

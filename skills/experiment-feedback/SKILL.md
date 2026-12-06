@@ -37,3 +37,5 @@ For visual-content experiments, retain the saved caption revision and visual
 manifest/hash alongside the draft and brand/account IDs. Compare rendered format,
 reader task and source coverage; do not aggregate changed assets as the same
 creative version. Missing saves, profile visits and conversions stay unknown.
+
+For a Content Studio analytics view, use sibling `analytics-dashboard/helpers/social.py` to normalize sourced observations and compare exact account/platform/distribution windows. Public post lifetime counts are samples, not private account reporting. Keep profile review in Analytics & Growth and visual/caption review in Production. Recommend experiments from supported metrics; unknown conversion data must not become a zero or a causal claim.

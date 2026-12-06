@@ -44,3 +44,7 @@ Use `complete` only when the requested bounded collection/analysis succeeded; `p
 For any live social profile, writing sample, post search or conversation context, read the installed Treg skill first. Check the actual host connection, discover the relevant capability, inspect its current schema/price, then prepare the bounded approved collection. Do not replace this with browser search merely because a logged-in browser is available or collection costs money. When budget is missing, prepare the concrete plan for approval; keep useful analysis separate from collection.
 
 Use supplied exports without new calls when sufficient. Browser inspection is a fallback for a documented capability/access failure or a specific missing context field, or when the user explicitly chooses it. Record the attempted capability, gap, fallback reason and source provenance. Do not claim Treg was unavailable because a Studio server lacks a token while the CLI is authenticated: distinguish those connections and fix the selected server configuration.
+
+## Practical-value discovery
+
+For save-worthy resources, small-account examples or content-format experiments, read [practical value](references/practical-value.md). Assess reader utility and audience fit alongside configurable platform-specific signals. Use `helpers/assess_content.py` for an offline assessment of a normalized library. Never confuse views/followers with follower growth or creator-baseline multiples; missing bookmarks/saves remain unknown.

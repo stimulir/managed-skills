@@ -51,7 +51,7 @@ def number(value):
 
 
 PLATFORMS = {'instagram', 'tiktok', 'x', 'linkedin', 'youtube', 'github', 'web', 'media'}
-METRICS = ('views', 'likes', 'comments', 'shares', 'saves', 'reposts', 'stars', 'forks')
+METRICS = ('views', 'likes', 'comments', 'shares', 'saves', 'bookmarks', 'reposts', 'stars', 'forks')
 
 
 def public_https(url):
@@ -506,3 +506,27 @@ def collect_plan(plan, run_dir, request_fn=treg):
     has_data = bool(unique) or any(e['row_count'] for e in evidence_records)
     return {'posts': unique, 'collection_evidence': evidence_records, 'gaps': gaps, 'cost_micro_usd': costs, 'reserved_micro_usd': reserved,
             'status': 'partial' if gaps and has_data else 'blocked' if gaps else 'complete' if has_data else 'no_data'}
+
+
+def validate_discovery_policy(policy):
+    """Optional experiment thresholds. Unknown evidence never passes a threshold."""
+    allowed={'max_followers','min_views','min_views_per_follower','min_bookmarks_per_view','min_saves_per_view','min_bookmarks_per_like','max_age_days'}
+    if not isinstance(policy,dict) or set(policy)-allowed:raise ValueError('Unknown discovery threshold')
+    result={k:number(v) for k,v in policy.items() if v is not None}
+    if any(result.get(k,0)>1 for k in ('min_bookmarks_per_view','min_saves_per_view')):raise ValueError('Save/bookmark rate must be between zero and one')
+    return result
+
+
+def practical_signals(post, policy=None, at=None):
+    policy=validate_discovery_policy(policy or {})
+    latest=max(post.get('snapshots',[]),key=lambda s:instant(s['retrieved_at']),default={})
+    m=latest.get('metrics',{});views=performance(post)['views'];followers=post.get('creator_followers')
+    ratio=lambda a,b: a/b if a is not None and b is not None and b>0 else None
+    values={'followers':followers,'views':views,'bookmarks':m.get('bookmarks'),'saves':m.get('saves'),
+        'views_per_follower':ratio(views,followers),'bookmarks_per_view':ratio(m.get('bookmarks'),views),
+        'saves_per_view':ratio(m.get('saves'),views),'bookmarks_per_like':ratio(m.get('bookmarks'),m.get('likes')),
+        'age_days':max(0,(instant(at or now())-instant(post['published_at'])).total_seconds()/86400) if post.get('published_at') else None}
+    checks={k:'unknown' if values[k[4:]] is None else 'pass' if (values[k[4:]]<=v if k.startswith('max_') else values[k[4:]]>=v) else 'fail' for k,v in policy.items()}
+    return dict(values,checks=checks,match='fail' if 'fail' in checks.values() else 'unknown' if 'unknown' in checks.values() else 'pass' if checks else 'not_filtered',
+        metric_definition=latest.get('definition'),retrieved_at=latest.get('retrieved_at'),follower_observed_at=post.get('creator_observed_at'),
+        caveat='Views/followers is exposure relative to observed account size, not follower growth or creator-baseline performance. Saves and bookmarks remain distinct; missing metrics are unknown. Threshold matches do not establish audience fit or causation.')

@@ -1,0 +1,11 @@
+# Practical-value discovery
+
+Research across the requested platforms for tasks the intended audience needs to complete. Find reusable structures, not copy-ready claims. A comparison, checklist, annotated example, worksheet or short demonstration is a hypothesis about usefulness, not a guaranteed viral format.
+
+Use Treg's current catalog for account/post discovery and owned or public metrics where actually accessible. Preserve provider definitions, observation times, follower-count timestamps, age, distribution and source receipts. Keep bookmarks and saves distinct; do not relabel a platform's metric without evidence. Dwell time, retention, clicks, comments, saves and bookmarks are not equivalent. An unavailable measure stays unknown. Missing audience or brand fit requires clarification/evidence, not a popularity proxy.
+
+Optional thresholds can include `max_followers`, `min_views`, `min_views_per_follower`, `max_age_days`, `min_bookmarks_per_view`, `min_saves_per_view`, `min_bookmarks_per_like`. They are experiment settings chosen for the task, not defaults imported from a creator's anecdote. Do not apply a bookmark filter to platforms that do not expose bookmarks. Evaluate against dates and native semantics. `helpers/assess_content.py library.json --policy policy.json --output signals.json` works offline on normalized library data; output distinguishes pass/fail/unknown/not_filtered. It does not collect, verify audience fit, establish causality or rank different platforms as comparable.
+
+For each shortlist item, report the reader task, why a reader would save/revisit/use it, transferable format, evidence needed for an original adaptation, audience/goal fit, source references and missing measures. Keep `views / observed followers` separate from `views / comparable creator baseline`; neither measures follower growth. A high bookmark-to-like ratio can indicate utility but does not prove distribution causation, qualified demand or sales.
+
+Pass the brief and evidence to daily-content or another authoring agent. Preserve publishing identity, subject brand and campaign context in the task artifacts; these skills must work for a person, company, brand, product or creator without pilot-specific assumptions. Supplied evidence can support the workflow without Studio or live tool access.

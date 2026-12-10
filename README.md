@@ -182,3 +182,7 @@ There is intentionally no repository-root Python environment.
 ### Conversation-led organic growth
 
 Use `social-engagement-intelligence` to rank evidenced public conversations for a company, brand, product or person. It reuses content-trend-research and creator-community-research rather than duplicating collection. Use experiment-feedback for owned growth observations and analytics-dashboard for source-backed views. Pair these with Agentic Frame's brand-voice and daily-content Growth UI; no posting or recurring monitoring is implied by installation.
+
+### Content execution (0.10.0)
+
+`content-delivery` provides durable Treg media generation and Postiz scheduling helpers for Agentic Frame's `content-calendar` and `creative-production`. It checks inspected native model contracts and budgets, preserves task IDs and receipts, downloads public media locally, and reconciles uncertain submissions without replay. Publishing requires a connected account and concrete content/destination/time approval. Install this skill alongside the 0.10 Content Studio update.

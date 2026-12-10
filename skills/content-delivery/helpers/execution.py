@@ -1,5 +1,6 @@
 """Durable Treg generation and Postiz delivery. Caller owns approvals and brand scope."""
 import copy
+import importlib.util
 import hashlib
 import http.client
 import ipaddress
@@ -12,6 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
 
+
+_spec=importlib.util.spec_from_file_location('delivery_references',Path(__file__).with_name('references.py'))
+references=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(references)
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,allow_nan=False).encode()).hexdigest()
@@ -48,6 +52,7 @@ def validate_generation(plan):
         if e.get('id')!=call['endpoint'] or e.get('method')!='POST' or not str(e.get('capability','')).startswith(('video-gen.','image-gen.','voice-gen.','music-gen.')):raise ValueError('Use an inspected media generation POST catalog')
         if not isinstance(call.get('body'),dict):raise ValueError('Native generation body required')
         reject_credentials(call['body'])
+        references.bindings(call)
         if type(call.get('max_cost_micro_usd'))!=int or call['max_cost_micro_usd']<0:raise ValueError('Explicit take cost ceiling required')
         if not re.fullmatch(r'[A-Za-z0-9_.-]+',call['endpoint']):raise ValueError('Invalid catalog endpoint ID')
         quote=quote_micro(e,call['body'])
@@ -89,15 +94,16 @@ def receipt(lib,path,data,headers):
     lib.atomic(path,{'data':data,'headers':{k:v for k,v in headers.items() if k.startswith('x-treg-') or k=='http_status'},'retrieved_at':lib.now()})
 
 
-def submit_take(call,root,lib):
+def submit_take(call,root,lib,reference_urls=None):
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     reservation=root/'submission.json'
     if reservation.exists():raise ValueError('Take already submitted or uncertain; reconcile, never resubmit')
     current,_=lib.treg('/catalog/endpoints/'+call['endpoint'],{})
     if contract(current)!=contract(call['catalog']):raise ValueError('Generation catalog changed; reprice and approve the plan')
-    lib.atomic(reservation,{'state':'submitting','request':call,'at':lib.now()})
+    body=references.resolve(call,reference_urls or {})
+    lib.atomic(reservation,{'state':'submitting','request':call,'wire_body':body,'at':lib.now()})
     try:
-        data,headers=lib.treg('/call/'+call['endpoint'],{}, {'X-Treg-Route-Max-Cost':str(call['max_cost_micro_usd']/1e6),'Idempotency-Key':digest([str(root),call])},method='POST',body=call['body'])
+        data,headers=lib.treg('/call/'+call['endpoint'],{}, {'X-Treg-Route-Max-Cost':str(call['max_cost_micro_usd']/1e6),'Idempotency-Key':digest([str(root),call])},method='POST',body=body)
         receipt(lib,root/'receipt.json',data,headers)
         e=endpoint(current);a=e.get('async');task_id=field(data,a['id_from']) if a else None
         result={'state':'pending' if task_id else 'complete' if not a else 'unknown','task_id':task_id,'receipt':str(root/'receipt.json'),'async':a,'call_id':headers.get('x-treg-call-id'),'charged_micro':headers.get('x-treg-cost-micro'),'reserved_micro':headers.get('x-treg-reserved-micro'),'data':data}

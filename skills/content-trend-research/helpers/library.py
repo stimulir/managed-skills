@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qs
 from urllib.request import Request, HTTPRedirectHandler, build_opener
+from urllib.error import HTTPError
 
 
 def now():
@@ -313,6 +314,10 @@ def treg(path, query, headers=None, *, method="GET", body=None):
             if len(raw) > 8_000_000:
                 raise ValueError('Treg response exceeds size limit')
             return json.loads(raw), {**{k.lower(): v for k, v in response.headers.items()}, 'http_status': str(response.status)}
+    except HTTPError as exc:
+        status=exc.code;exc.close()
+        hint="; check Treg balance" if status==402 else ""
+        raise ValueError(f"Treg request failed (HTTP {status}){hint}; reconcile call history before retrying") from None
     except Exception as exc:
         # No upstream response bodies, request headers or credentials in UI errors.
         raise ValueError(f'Treg request failed ({type(exc).__name__}); reconcile receipt before retrying') from None

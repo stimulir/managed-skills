@@ -39,3 +39,5 @@ reader task and source coverage; do not aggregate changed assets as the same
 creative version. Missing saves, profile visits and conversions stay unknown.
 
 For a Content Studio analytics view, use sibling `analytics-dashboard/helpers/social.py` to normalize sourced observations and compare exact account/platform/distribution windows. Public post lifetime counts are samples, not private account reporting. Keep profile review in Analytics & Growth and visual/caption review in Production. Recommend experiments from supported metrics; unknown conversion data must not become a zero or a causal claim.
+
+When using the calendar/delivery workflow, join the provider's verified remote post ID to the creative revision, selected takes and campaign. Use calendar follow-up tasks to prepare 24-hour/7-day reporting plans under existing authorization; a scheduled follow-up is not evidence that reporting access exists. Record generation and distribution cost separately from business outcomes, including unresolved charges.

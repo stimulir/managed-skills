@@ -186,3 +186,5 @@ Use `social-engagement-intelligence` to rank evidenced public conversations for 
 ### Content execution (0.10.0)
 
 `content-delivery` provides durable Treg media generation and Postiz scheduling helpers for Agentic Frame's `content-calendar` and `creative-production`. It checks inspected native model contracts and budgets, preserves task IDs and receipts, downloads public media locally, and reconciles uncertain submissions without replay. Publishing requires a connected account and concrete content/destination/time approval. Install this skill alongside the 0.10 Content Studio update.
+
+Reference-led production (0.11.0): brand-local image libraries, reusable characters/products, inspected native image bindings, immutable input evidence and continuity-reviewed takes. Install matching Agentic Frame and managed-skills releases.

@@ -17,6 +17,14 @@ Inspect native model input, price and async contract. Plan `{budget_micro_usd,ca
 
 Use media-generate or Dreamina directly when their installed skill and actual authorization fit a route not supported by this adapter. Preserve the same model/prompt/asset lineage and task receipts. Do not hardcode the playbook's named model or install an uninspected third-party skill merely because a document suggests it.
 
+## Reference image binding
+
+Use `helpers/references.py` with the caller's reviewed brand-local library. Calls may include `reference_bindings:[{reference_id,body_path,index}]`; the native body array slot must contain exactly `studio-ref:ID`. The catalog must declare the destination as an image/reference string array. `resolve` substitutes approved public HTTPS URLs into a copy; it does not modify the saved plan. `submit_take(...,reference_urls=...)` records the resolved `wire_body` before the provider call. Preserve source hashes, reviews, resolved requests, provider task IDs and receipts together. A planned binding is not proof of successful submission.
+
+`host_image` uses Treg CLI to host authorized image bytes and returns only a public URL and conservative expiry; upload tokens are discarded. The caller must check file hash, review and plan approval before hosting and regenerate a hosted URL after expiry. Reference upload is part of the approved generation scope. Never upload unrelated private assets or use local filesystem paths as provider URLs.
+
+Verify the native conditioning semantics as well as field types. Some routes interpret one or two images as first/last frames, not identity references. Do not send a multi-view sheet as a starting frame unless that is deliberately the requested output. Use documented reference mode or generate and inspect separate shot keyframes with an existing image skill. Do not add guessed native parameters. Track received-image evidence separately from the visual continuity judgment. Unsupported schemas require a supported skill handoff, never silently text-only generation.
+
 ## Scheduling and publication
 
 Postiz support is through its Treg catalog routes, using an existing connected Postiz workspace. This does not eliminate the provider's own plan, quota or account permissions. Inspect actual channels and per-channel settings before making a payload; platform names alone do not establish publish access. Source contracts: https://docs.postiz.com/public-api/posts/create and https://docs.postiz.com/public-api/posts/list.
@@ -28,3 +36,7 @@ Upload only authorized final media. Studio's current route hosts local media thr
 `Postiz.queue` and `Postiz.match` reconcile by integration and remote ID; caller additionally verifies intended date. Only provider QUEUE means scheduled. PUBLISHED plus releaseURL means published. Cancelled local triggers do not cancel the remote queue. Account-specific failures must not cause successful destinations to post twice.
 
 The Studio actions, durable calendar and approval protocol live in Agentic Frame `daily-content/references/calendar-production.md`. Outside Studio, use the same helper contracts with the harness's persistent state and actual scheduler. Forward verified post IDs to analytics-dashboard/experiment-feedback; no posting receipt establishes reach or sales.
+
+## Sound and generation handoffs
+
+A finished video that calls for sound must include the intended audio, not only silent generated shots. Use existing production and media skills to obtain and mix narration, music or effects. Preserve model identity, script/prompt, receipts and audio provenance with the editable package, then verify the exported audio stream and report actual listening/transcription/level checks separately. Intentional silence must match the brief. Stimulir CLI login, direct gateway keys and native media deployment credentials are distinct access routes; diagnose the failed route before reporting Stimulir unavailable or changing providers.

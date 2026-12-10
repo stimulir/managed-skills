@@ -61,3 +61,19 @@ class DeliveryTests(unittest.TestCase):
     body={'type':'schedule','posts':[{}]};client.submit(body,root)
     with self.assertRaises(ValueError):client.submit(body,root)
     self.assertEqual(send.call_count,1)
+
+ def test_resolved_image_bytes_url_is_sent_and_recorded(self):
+  c=call();c['catalog']['endpoint']['input']['body']['image_urls']={'type':'array','items':{'type':'string'}}
+  c['body']['image_urls']=['studio-ref:approved-image'];c['reference_bindings']=[{'reference_id':'approved-image','body_path':'image_urls','index':0}]
+  lib=Fake();original=lib.treg
+  def treg(path,*args,**kw):
+   if path.startswith('/catalog/'):return c['catalog'],{}
+   return original(path,*args,**kw)
+  lib.treg=treg
+  with tempfile.TemporaryDirectory() as root:
+   result=ex.submit_take(c,root,lib,{'approved-image':'https://cdn.example.com/reviewed.png'})
+   sent=lib.calls[-1][2]['body'];saved=json.loads((pathlib.Path(root)/'submission.json').read_text())
+   self.assertEqual(sent['image_urls'],['https://cdn.example.com/reviewed.png'])
+   self.assertEqual(saved['wire_body'],sent)
+   self.assertEqual(c['body']['image_urls'],['studio-ref:approved-image'])
+   self.assertEqual(result['task_id'],'known-task')

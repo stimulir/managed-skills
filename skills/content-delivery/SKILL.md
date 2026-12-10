@@ -36,3 +36,7 @@ Upload only authorized final media. Studio's current route hosts local media thr
 `Postiz.queue` and `Postiz.match` reconcile by integration and remote ID; caller additionally verifies intended date. Only provider QUEUE means scheduled. PUBLISHED plus releaseURL means published. Cancelled local triggers do not cancel the remote queue. Account-specific failures must not cause successful destinations to post twice.
 
 The Studio actions, durable calendar and approval protocol live in Agentic Frame `daily-content/references/calendar-production.md`. Outside Studio, use the same helper contracts with the harness's persistent state and actual scheduler. Forward verified post IDs to analytics-dashboard/experiment-feedback; no posting receipt establishes reach or sales.
+
+## Sound and generation handoffs
+
+A finished video that calls for sound must include the intended audio, not only silent generated shots. Use existing production and media skills to obtain and mix narration, music or effects. Preserve model identity, script/prompt, receipts and audio provenance with the editable package, then verify the exported audio stream and report actual listening/transcription/level checks separately. Intentional silence must match the brief. Stimulir CLI login, direct gateway keys and native media deployment credentials are distinct access routes; diagnose the failed route before reporting Stimulir unavailable or changing providers.

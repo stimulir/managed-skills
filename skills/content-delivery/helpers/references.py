@@ -10,6 +10,10 @@ from urllib.parse import urlsplit
 
 
 def bindings(call):
+    if call.get('provider','treg')!='treg':
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('delivery_native',Path(__file__).with_name('native.py'));native=importlib.util.module_from_spec(spec);spec.loader.exec_module(native)
+        return native.bindings(call)
     rows=call.get('reference_bindings',[])
     if not isinstance(rows,list) or len(rows)>20:raise ValueError('Use at most 20 reference bindings')
     schema=call['catalog'].get('endpoint',call['catalog']).get('input',{}).get('body',{})

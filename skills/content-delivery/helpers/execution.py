@@ -17,6 +17,9 @@ from urllib.parse import urlsplit, urljoin
 _spec=importlib.util.spec_from_file_location('delivery_references',Path(__file__).with_name('references.py'))
 references=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(references)
 
+_native_spec=importlib.util.spec_from_file_location('delivery_native',Path(__file__).with_name('native.py'))
+native=importlib.util.module_from_spec(_native_spec);_native_spec.loader.exec_module(native)
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,allow_nan=False).encode()).hexdigest()
 
@@ -42,13 +45,19 @@ def validate_generation(plan):
     calls=plan.get('calls')
     if not isinstance(calls,list) or not 1<=len(calls)<=30:raise ValueError('Plan 1–30 generation takes')
     if type(plan.get('budget_micro_usd'))!=int or plan['budget_micro_usd']<0:raise ValueError('Nonnegative generation budget required')
-    total=0;ids=set()
+    total=0;credits=0;ids=set()
     for call in calls:
         if not isinstance(call,dict):raise ValueError('Invalid generation take')
-        for k in ('id','shot_id','endpoint'):
+        for k in ('id','shot_id'):
             if not isinstance(call.get(k),str) or not call[k] or len(call[k])>150:raise ValueError('Invalid '+k)
         if call['id'] in ids:raise ValueError('Duplicate take ID')
-        ids.add(call['id']);e=endpoint(call.get('catalog',{}))
+        ids.add(call['id'])
+        if call.get('provider','treg')!='treg':
+            reject_credentials(call);native.validate(call);references.bindings(call)
+            if call['provider']=='dreamina':credits+=call['max_credits']
+            else:total+=call['max_cost_micro_usd']
+            continue
+        e=endpoint(call.get('catalog',{}))
         if e.get('id')!=call['endpoint'] or e.get('method')!='POST' or not str(e.get('capability','')).startswith(('video-gen.','image-gen.','voice-gen.','music-gen.')):raise ValueError('Use an inspected media generation POST catalog')
         if not isinstance(call.get('body'),dict):raise ValueError('Native generation body required')
         reject_credentials(call['body'])
@@ -63,6 +72,7 @@ def validate_generation(plan):
         for name,spec in schema.items():
             if isinstance(spec,dict) and spec.get('required') and name not in call['body']:raise ValueError('Missing generation field: '+name)
         if not e.get('async') and not call.get('result_path'):raise ValueError('Map the inspected synchronous result URL path')
+    if credits and (type(plan.get('budget_credits'))!=int or credits>plan['budget_credits']):raise ValueError('Dreamina take ceilings exceed total credit budget')
     if total>plan['budget_micro_usd']:raise ValueError('Take ceilings exceed total budget')
     return copy.deepcopy(plan)
 
@@ -95,6 +105,7 @@ def receipt(lib,path,data,headers):
 
 
 def submit_take(call,root,lib,reference_urls=None):
+    if call.get('provider','treg')!='treg':return native.submit(call,root,lib,reference_urls or {})
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     reservation=root/'submission.json'
     if reservation.exists():raise ValueError('Take already submitted or uncertain; reconcile, never resubmit')
@@ -120,6 +131,7 @@ def media_urls(value):
 
 
 def poll_take(take,root,lib):
+    if take.get("provider","treg")!="treg":return native.poll(take,root,lib)
     a=take.get('async');task=take.get('task_id')
     if not a or not task:raise ValueError('No known provider task to reconcile; inspect Treg history')
     poll=a['poll'];catalog,_=lib.treg('/catalog/endpoints/'+poll['endpoint'],{})

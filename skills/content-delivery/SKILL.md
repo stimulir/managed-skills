@@ -40,3 +40,9 @@ The Studio actions, durable calendar and approval protocol live in Agentic Frame
 ## Sound and generation handoffs
 
 A finished video that calls for sound must include the intended audio, not only silent generated shots. Use existing production and media skills to obtain and mix narration, music or effects. Preserve model identity, script/prompt, receipts and audio provenance with the editable package, then verify the exported audio stream and report actual listening/transcription/level checks separately. Intentional silence must match the brief. Stimulir CLI login, direct gateway keys and native media deployment credentials are distinct access routes; diagnose the failed route before reporting Stimulir unavailable or changing providers.
+
+## Alternate generation routes
+
+Treg generation and direct Dreamina Canvas use different accounts, credentials, pricing and native schemas, even for Seedance/ByteDance model families. Stimulir can provide reference-conditioned image models such as FLUX Klein when the selected deployment exposes image-plus-text generation. Discover each route's actual model, conditioning semantics and readiness; keep references, source hashes and output provenance across stages. A text-only helper's limitation is not a model-family limitation.
+
+The automatic `helpers/execution.py` adapter executes Treg plans. It does not execute Dreamina CLI or Stimulir requests. Route those through their existing skills and supported handoffs; never invent Treg catalog IDs or mark an external handoff as a native integrated take. Reconcile pending work on its original route before considering an alternative. Keep generation and posting permissions separate.
